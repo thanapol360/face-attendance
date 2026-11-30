@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>เช็คชื่อด้วยใบหน้า</title>
+<title>เช็คครูเข้าเวร</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#1b1f3b;--bg:#f2f3fa;--card:#fff;--main:#2b35c9;--ok:#16a34a;--warn:#d97706;--mute:#6b7088;--line:#dfe1ef}
@@ -17,58 +17,66 @@ main{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px
 @media(max-width:800px){main{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .tabs{display:flex;gap:8px;margin-bottom:12px}
-.tabs button{flex:1;padding:10px;border:1px solid var(--line);background:#fff;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
-.tabs button.on{background:var(--main);color:#fff;border-color:var(--main)}
+.tabs button,.seg button{flex:1;padding:10px;border:1px solid var(--line);background:#fff;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on,.seg button.on{background:var(--main);color:#fff;border-color:var(--main)}
+.seg{display:flex;gap:8px}
 .stage{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#banner{margin-top:10px;padding:12px;border-radius:8px;font-weight:600;background:#eef0fb;min-height:46px}
+#banner{margin-top:10px;padding:12px;border-radius:8px;font-weight:600;background:#eef0fb;min-height:46px;white-space:pre-line}
 #banner.ok{background:#dcfce7;color:#14532d}#banner.late{background:#fef3c7;color:#78350f}#banner.err{background:#fee2e2;color:#7f1d1d}
+#gps{margin-top:8px;font-size:13px;color:var(--mute)}#gps.ok{color:var(--ok)}#gps.err{color:#b91c1c}
 label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
-input,select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit}
+input{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .btn{width:100%;margin-top:10px;padding:11px;border:0;border-radius:8px;background:var(--main);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .btn.alt{background:#fff;color:var(--main);border:1px solid var(--main)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-ul{list-style:none;margin:8px 0 0;padding:0;max-height:55vh;overflow:auto}
+ul{list-style:none;margin:8px 0 0;padding:0;max-height:50vh;overflow:auto}
 li{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
-li small{color:var(--mute)}.late{color:var(--warn)}
+li small{color:var(--mute);text-align:right}.late{color:var(--warn)}
 .hide{display:none}
 #msg{font-size:13px;color:var(--mute);margin:8px 0 0}
 </style>
 </head>
 <body>
 <header>
-  <h1>เช็คชื่อด้วยใบหน้า</h1>
+  <h1>เช็คครูเข้าเวร (สแกนใบหน้า + GPS)</h1>
   <div><div id="clock">--:--:--</div><div id="date"></div></div>
 </header>
 
 <main>
   <section class="card">
     <div class="tabs">
-      <button id="tabCheck" class="on">เช็คชื่อ</button>
-      <button id="tabReg">ลงทะเบียนใบหน้า</button>
+      <button id="tabCheck" class="on">เช็คเข้า/ออกเวร</button>
+      <button id="tabReg">ลงทะเบียนใบหน้าครู</button>
     </div>
     <div class="stage"><video id="cam" autoplay muted playsinline></video><canvas id="ov"></canvas></div>
+    <div id="gps">GPS: กำลังค้นหาตำแหน่ง...</div>
     <div id="banner">กำลังโหลดโมเดลจดจำใบหน้า...</div>
   </section>
 
   <aside class="card">
-    <!-- โหมดเช็คชื่อ -->
+    <!-- โหมดเช็ค -->
     <div id="paneCheck">
-      <label for="cls">ห้อง/ชั้น</label>
-      <select id="cls"></select>
-      <p id="count" style="font-weight:600;margin:14px 0 0">เช็คชื่อแล้ววันนี้ 0 คน</p>
+      <div class="seg">
+        <button id="tIn" class="on">เข้าเวร</button>
+        <button id="tOut">ออกเวร</button>
+      </div>
+      <p id="count" style="font-weight:600;margin:14px 0 0"></p>
       <ul id="list"></ul>
     </div>
 
     <!-- โหมดลงทะเบียน -->
     <div id="paneReg" class="hide">
-      <label for="rid">รหัสนักเรียน</label><input id="rid" inputmode="numeric">
+      <label for="rid">รหัสครู</label><input id="rid">
       <label for="rname">ชื่อ-สกุล</label><input id="rname">
-      <label for="rcls">ห้อง/ชั้น (เช่น ม.6/4)</label><input id="rcls" list="clsList"><datalist id="clsList"></datalist>
+      <label for="rpos">ตำแหน่ง</label>
+      <input id="rpos" list="posList" placeholder="เลือกหรือพิมพ์เอง">
+      <datalist id="posList"><option value="ผู้อำนวยการ"><option value="รองผู้อำนวยการ"><option value="ครู"><option value="ครูผู้ช่วย"><option value="ครูอัตราจ้าง"><option value="พนักงานราชการ"><option value="เจ้าหน้าที่"></datalist>
+      <label for="rdep">ฝ่าย/แผนกวิชา (ไม่บังคับ)</label><input id="rdep">
       <label for="rpin">รหัสผู้ดูแล</label><input id="rpin" type="password">
       <button class="btn alt" id="snap">จับภาพใบหน้า (0/5)</button>
       <button class="btn" id="save" disabled>บันทึกใบหน้า</button>
-      <p id="msg">ให้นักเรียนมองกล้องตรง ๆ แล้วกดจับภาพ 3-5 ครั้ง เปลี่ยนมุมเล็กน้อยทุกครั้ง ในภาพต้องมีใบหน้าเดียว</p>
+      <p id="msg">ให้ครูมองกล้องตรง ๆ แล้วกดจับภาพ 3-5 ครั้ง เปลี่ยนมุมเล็กน้อยทุกครั้ง ในภาพต้องมีใบหน้าเดียว</p>
     </div>
   </aside>
 </main>
@@ -79,10 +87,10 @@ li small{color:var(--mute)}.late{color:var(--warn)}
 const GAS_URL   = 'https://script.google.com/macros/s/AKfycbw_DQknGFgRVQZTeoDaGc-Y0Jh7uKZn3ZKzTM73H34NRZQvSbHaLUVRfjjde-P2Rrcc7w/exec';
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/';
 const THRESHOLD = 0.5;   // ยิ่งน้อยยิ่งเข้ม (0.45-0.55 กำลังดี)
-const NEED_HITS = 2;     // ต้องเจอซ้ำกี่เฟรมก่อนบันทึก (กันจับผิด)
+const NEED_HITS = 2;     // ต้องเจอซ้ำกี่เฟรมก่อนบันทึก
 
 const $ = id => document.getElementById(id);
-let mode = 'check', matcher = null, students = [], done = {}, hits = {}, lastDesc = null, samples = [];
+let mode = 'check', dutyType = 'เข้าเวร', matcher = null, teachers = [], done = {}, hits = {}, lastDesc = null, samples = [], gps = null;
 
 async function api(params, body) {
   const r = body
@@ -99,8 +107,24 @@ setInterval(() => {
   $('date').textContent = n.toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }, 1000);
 
+/* ===== GPS ===== */
+function startGps() {
+  const g = $('gps');
+  if (!navigator.geolocation) { g.textContent = 'GPS: เครื่องนี้ไม่รองรับ'; g.className = 'err'; return; }
+  navigator.geolocation.watchPosition(p => {
+    gps = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) };
+    g.textContent = 'GPS: ' + gps.lat.toFixed(5) + ', ' + gps.lng.toFixed(5) + ' (ความคลาดเคลื่อน ±' + gps.acc + ' ม.)';
+    g.className = 'ok';
+  }, e => {
+    gps = null;
+    g.textContent = 'GPS: ใช้ไม่ได้ (' + (e.code === 1 ? 'ยังไม่อนุญาตตำแหน่ง' : 'หาสัญญาณไม่เจอ') + ') ต้องอนุญาตตำแหน่งก่อนเช็ค';
+    g.className = 'err';
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+
 /* ===== เริ่มระบบ ===== */
 async function init() {
+  startGps();
   try {
     let ok = false;
     try { ok = await faceapi.tf.setBackend('webgl'); } catch (e) {}
@@ -112,40 +136,37 @@ async function init() {
       faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
     ]);
     $('cam').srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
-    await loadClasses();
-    say('พร้อมใช้งาน เลือกห้องแล้วให้นักเรียนมองกล้อง');
+    await loadData();
+    say('พร้อมใช้งาน เลือก เข้าเวร/ออกเวร แล้วมองกล้อง');
     loop();
   } catch (e) {
     say('เริ่มระบบไม่ได้: ' + e.message + ' (ต้องเปิดผ่าน https และอนุญาตกล้อง)', 'err');
   }
 }
 
-async function loadClasses() {
-  const r = await api({ action: 'classes' });
-  if (!r.ok) throw new Error(r.error);
-  $('cls').innerHTML = r.classes.length ? r.classes.map(c => `<option>${c}</option>`).join('') : '<option value="">ยังไม่มีข้อมูล</option>';
-  $('clsList').innerHTML = r.classes.map(c => `<option value="${c}">`).join('');
-  if (r.classes.length) await loadClass();
-}
-
-async function loadClass() {
-  const c = $('cls').value;
+async function loadData() {
+  const [s, t] = await Promise.all([api({ action: 'teachers' }), api({ action: 'today' })]);
+  if (!s.ok) throw new Error(s.error);
+  teachers = s.teachers || [];
   done = {}; hits = {}; matcher = null;
-  const [s, t] = await Promise.all([api({ action: 'students', class: c }), api({ action: 'today', class: c })]);
-  students = s.students || [];
-  const labeled = students.filter(x => x.descriptors.length)
+  const labeled = teachers.filter(x => x.descriptors.length)
     .map(x => new faceapi.LabeledFaceDescriptors(x.id, x.descriptors.map(d => new Float32Array(d))));
   if (labeled.length) matcher = new faceapi.FaceMatcher(labeled, THRESHOLD);
   $('list').innerHTML = '';
-  (t.list || []).forEach(x => { done[x.id] = true; addRow(x.name, x.time, x.status); });
+  (t.list || []).forEach(x => { done[x.id + '|' + x.type] = true; addRow(x); });
   count();
 }
-$('cls').onchange = loadClass;
 
-function count() { $('count').textContent = 'เช็คชื่อแล้ววันนี้ ' + Object.keys(done).length + '/' + students.length + ' คน'; }
-function addRow(name, time, status) {
+function count() {
+  const n = Object.keys(done).filter(k => k.endsWith('|' + dutyType)).length;
+  $('count').textContent = dutyType + 'แล้ววันนี้ ' + n + '/' + teachers.length + ' คน';
+}
+function addRow(x) {
   const li = document.createElement('li');
-  li.innerHTML = `<span>${name}</span><small class="${status === 'สาย' ? 'late' : ''}">${time.slice(0, 5)} ${status}</small>`;
+  const warn = x.status === 'สาย' || x.zone === 'นอกพื้นที่';
+  li.innerHTML = '<span>' + x.name + '<br><small>' + (x.position || '') + '</small></span>' +
+    '<small class="' + (warn ? 'late' : '') + '">' + x.type + ' ' + x.time.slice(0, 5) + '<br>' + x.status +
+    (x.zone === 'นอกพื้นที่' ? ' · นอกพื้นที่' : '') + '</small>';
   $('list').prepend(li);
 }
 
@@ -163,8 +184,8 @@ async function loop() {
       if (mode === 'check' && matcher) {
         const m = matcher.findBestMatch(r.descriptor);
         if (m.label !== 'unknown') {
-          const s = students.find(x => x.id === m.label);
-          label = s ? s.name : m.label; color = '#22c55e';
+          const t = teachers.find(x => x.id === m.label);
+          label = t ? t.name : m.label; color = '#22c55e';
           hit(m.label);
         }
       } else if (mode === 'reg') color = '#3b82f6';
@@ -175,19 +196,24 @@ async function loop() {
 }
 
 async function hit(id) {
-  if (done[id]) return;
-  hits[id] = (hits[id] || 0) + 1;
-  if (hits[id] < NEED_HITS) return;
-  done[id] = true;
+  const key = id + '|' + dutyType;
+  if (done[key]) return;
+  if (!gps) return say('ยังไม่ได้ตำแหน่ง GPS กรุณาอนุญาตตำแหน่งก่อน', 'err');
+  hits[key] = (hits[key] || 0) + 1;
+  if (hits[key] < NEED_HITS) return;
+  done[key] = true;
   try {
-    const r = await api(null, { action: 'checkin', id });
-    if (!r.ok) { delete done[id]; hits[id] = 0; return say(r.error, 'err'); }
-    const s = students.find(x => x.id === id);
-    const name = r.name || (s && s.name) || id;
-    if (r.already) say(name + ' เช็คชื่อไปแล้วเมื่อ ' + r.time.slice(0, 5));
-    else { say(name + ' เช็คชื่อแล้ว (' + r.status + ') ' + r.time.slice(0, 5), r.status === 'สาย' ? 'late' : 'ok'); addRow(name, r.time, r.status); }
+    const r = await api(null, { action: 'checkin', id, type: dutyType, lat: gps.lat, lng: gps.lng, acc: gps.acc });
+    if (!r.ok) { delete done[key]; hits[key] = 0; return say(r.error, 'err'); }
+    if (r.already) say(r.name + ' ' + dutyType + 'ไปแล้วเมื่อ ' + r.time.slice(0, 5));
+    else {
+      const t = teachers.find(x => x.id === id) || {};
+      say(r.name + ' ' + dutyType + 'แล้ว (' + r.status + ') ' + r.time.slice(0, 5) + '\n' + (r.zone || '') + (r.address ? ' · ' + r.address : ''),
+        r.status === 'สาย' || r.zone === 'นอกพื้นที่' ? 'late' : 'ok');
+      addRow({ name: r.name, position: t.position, time: r.time, type: dutyType, status: r.status, zone: r.zone });
+    }
     count();
-  } catch (e) { delete done[id]; hits[id] = 0; say('ส่งข้อมูลไม่สำเร็จ: ' + e.message, 'err'); }
+  } catch (e) { delete done[key]; hits[key] = 0; say('ส่งข้อมูลไม่สำเร็จ: ' + e.message, 'err'); }
 }
 
 /* ===== สลับโหมด ===== */
@@ -197,10 +223,19 @@ function setMode(m) {
   $('tabReg').className = m === 'reg' ? 'on' : '';
   $('paneCheck').classList.toggle('hide', m !== 'check');
   $('paneReg').classList.toggle('hide', m !== 'reg');
-  say(m === 'check' ? 'พร้อมเช็คชื่อ' : 'โหมดลงทะเบียน: กรอกข้อมูลแล้วจับภาพใบหน้า');
+  say(m === 'check' ? 'พร้อมเช็ค' + dutyType : 'โหมดลงทะเบียน: กรอกข้อมูลแล้วจับภาพใบหน้า');
 }
 $('tabCheck').onclick = () => setMode('check');
 $('tabReg').onclick = () => setMode('reg');
+
+function setType(t) {
+  dutyType = t; hits = {};
+  $('tIn').className = t === 'เข้าเวร' ? 'on' : '';
+  $('tOut').className = t === 'ออกเวร' ? 'on' : '';
+  count(); say('พร้อมเช็ค' + t);
+}
+$('tIn').onclick = () => setType('เข้าเวร');
+$('tOut').onclick = () => setType('ออกเวร');
 
 /* ===== ลงทะเบียนใบหน้า ===== */
 $('snap').onclick = () => {
@@ -212,15 +247,17 @@ $('snap').onclick = () => {
   say('จับภาพได้ ' + samples.length + ' ภาพ');
 };
 $('save').onclick = async () => {
-  const b = { action: 'register', id: $('rid').value.trim(), name: $('rname').value.trim(), class: $('rcls').value.trim(), pin: $('rpin').value, descriptors: samples };
-  if (!b.id || !b.name || !b.class) return say('กรอกรหัส ชื่อ และห้องให้ครบ', 'err');
+  const b = { action: 'register', id: $('rid').value.trim(), name: $('rname').value.trim(), position: $('rpos').value.trim(),
+              department: $('rdep').value.trim(), pin: $('rpin').value, descriptors: samples };
+  if (!b.id || !b.name || !b.position) return say('กรอกรหัสครู ชื่อ-สกุล และตำแหน่งให้ครบ', 'err');
   $('save').disabled = true;
   try {
     const r = await api(null, b);
     if (!r.ok) { $('save').disabled = false; return say(r.error, 'err'); }
     say('บันทึก ' + b.name + ' สำเร็จ', 'ok');
-    samples = []; $('snap').textContent = 'จับภาพใบหน้า (0/5)'; $('rid').value = ''; $('rname').value = '';
-    await loadClasses();
+    samples = []; $('snap').textContent = 'จับภาพใบหน้า (0/5)';
+    ['rid', 'rname', 'rpos', 'rdep'].forEach(i => $(i).value = '');
+    await loadData();
   } catch (e) { $('save').disabled = false; say('บันทึกไม่สำเร็จ: ' + e.message, 'err'); }
 };
 
