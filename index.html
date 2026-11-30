@@ -74,6 +74,7 @@ li small{color:var(--mute);text-align:right}.late{color:var(--warn)}
       <input id="rpos" list="posList" placeholder="เลือกหรือพิมพ์เอง">
       <datalist id="posList"><option value="ผู้อำนวยการ"><option value="รองผู้อำนวยการ"><option value="ครู"><option value="ครูผู้ช่วย"><option value="ครูอัตราจ้าง"><option value="พนักงานราชการ"><option value="เจ้าหน้าที่"></datalist>
       <label for="rdep">ฝ่าย/แผนกวิชา (ไม่บังคับ)</label><input id="rdep">
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="rupd" style="width:auto"> อัปเดตข้อมูลของรหัสนี้ (กรณีลงทะเบียนไว้แล้ว)</label>
       <label for="rpin">รหัสผู้ดูแล</label><input id="rpin" type="password">
       <button class="btn" id="save" disabled>บันทึกใบหน้า</button>
       <p id="msg">ให้ครูมองกล้องตรง ๆ แล้วกดจับภาพ 3-5 ครั้ง เปลี่ยนมุมเล็กน้อยทุกครั้ง ในภาพต้องมีใบหน้าเดียว</p>
@@ -251,6 +252,11 @@ $('tOut').onclick = () => setType('ออกเวร');
 $('snap').onclick = () => {
   if (!lastDesc) return say('ต้องเห็นใบหน้าเดียวในภาพ', 'err');
   if (samples.length >= 5) return;
+  const myId = $('rid').value.trim();
+  const dup = teachers.find(t => t.id !== myId && t.descriptors.some(d => faceapi.euclideanDistance(lastDesc, d) < 0.45));
+  if (dup) return say('⚠ ใบหน้านี้ตรงกับ ' + dup.name + ' ที่ลงทะเบียนแล้ว', 'err');
+  if (samples.length && faceapi.euclideanDistance(lastDesc, samples[0]) > 0.6)
+    return say('⚠ ใบหน้าไม่ตรงกับภาพก่อนหน้า ต้องเป็นคนเดียวกันทุกภาพ (ถ้าเปลี่ยนคน ให้รีเฟรชหน้าแล้วเริ่มใหม่)', 'err');
   samples.push(Array.from(lastDesc).map(x => +x.toFixed(3)));
   $('snap').textContent = 'จับภาพใบหน้า (' + samples.length + '/5)';
   $('save').disabled = samples.length < 3;
@@ -258,14 +264,14 @@ $('snap').onclick = () => {
 };
 $('save').onclick = async () => {
   const b = { action: 'register', id: $('rid').value.trim(), name: $('rname').value.trim(), position: $('rpos').value.trim(),
-              department: $('rdep').value.trim(), pin: $('rpin').value, descriptors: samples };
+              department: $('rdep').value.trim(), update: $('rupd').checked, pin: $('rpin').value, descriptors: samples };
   if (!b.id || !b.name || !b.position) return say('กรอกรหัสครู ชื่อ-สกุล และตำแหน่งให้ครบ', 'err');
   $('save').disabled = true;
   try {
     const r = await api(null, b);
     if (!r.ok) { $('save').disabled = false; return say(r.error, 'err'); }
     say('บันทึก ' + b.name + ' สำเร็จ', 'ok');
-    samples = []; $('snap').textContent = 'จับภาพใบหน้า (0/5)';
+    samples = []; $('rupd').checked = false; $('snap').textContent = 'จับภาพใบหน้า (0/5)';
     ['rid', 'rname', 'rpos', 'rdep'].forEach(i => $(i).value = '');
     await loadData();
   } catch (e) { $('save').disabled = false; say('บันทึกไม่สำเร็จ: ' + e.message, 'err'); }
