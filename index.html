@@ -90,7 +90,7 @@ const THRESHOLD = 0.5;   // ยิ่งน้อยยิ่งเข้ม (0.
 const NEED_HITS = 2;     // ต้องเจอซ้ำกี่เฟรมก่อนบันทึก
 
 const $ = id => document.getElementById(id);
-let mode = 'check', dutyType = 'เข้าเวร', matcher = null, teachers = [], done = {}, hits = {}, lastDesc = null, samples = [], gps = null;
+let mode = 'check', dutyType = 'เข้าเวร', matcher = null, teachers = [], done = {}, hits = {}, doneTime = {}, warnAt = {}, lastDesc = null, samples = [], gps = null;
 
 async function api(params, body) {
   const r = body
@@ -148,12 +148,12 @@ async function loadData() {
   const [s, t] = await Promise.all([api({ action: 'teachers' }), api({ action: 'today' })]);
   if (!s.ok) throw new Error(s.error);
   teachers = s.teachers || [];
-  done = {}; hits = {}; matcher = null;
+  done = {}; hits = {}; doneTime = {}; matcher = null;
   const labeled = teachers.filter(x => x.descriptors.length)
     .map(x => new faceapi.LabeledFaceDescriptors(x.id, x.descriptors.map(d => new Float32Array(d))));
   if (labeled.length) matcher = new faceapi.FaceMatcher(labeled, THRESHOLD);
   $('list').innerHTML = '';
-  (t.list || []).forEach(x => { done[x.id + '|' + x.type] = true; addRow(x); });
+  (t.list || []).forEach(x => { done[x.id + '|' + x.type] = true; doneTime[x.id + '|' + x.type] = x.time; addRow(x); });
   count();
 }
 
@@ -197,7 +197,15 @@ async function loop() {
 
 async function hit(id) {
   const key = id + '|' + dutyType;
-  if (done[key]) return;
+  if (done[key]) {
+    const now = Date.now();
+    if (doneTime[key] && now - (warnAt[id] || 0) > 4000) {
+      warnAt[id] = now;
+      const t = teachers.find(x => x.id === id);
+      say('⚠ ' + (t ? t.name : id) + ' ' + dutyType + 'ของวันนี้แล้ว เมื่อ ' + doneTime[key].slice(0, 5) + ' น.\nเช็คซ้ำในวันเดียวกันไม่ได้', 'late');
+    }
+    return;
+  }
   if (!gps) return say('ยังไม่ได้ตำแหน่ง GPS กรุณาอนุญาตตำแหน่งก่อน', 'err');
   hits[key] = (hits[key] || 0) + 1;
   if (hits[key] < NEED_HITS) return;
@@ -205,11 +213,12 @@ async function hit(id) {
   try {
     const r = await api(null, { action: 'checkin', id, type: dutyType, lat: gps.lat, lng: gps.lng, acc: gps.acc });
     if (!r.ok) { delete done[key]; hits[key] = 0; return say(r.error, 'err'); }
-    if (r.already) say(r.name + ' ' + dutyType + 'ไปแล้วเมื่อ ' + r.time.slice(0, 5));
+    if (r.already) { doneTime[key] = r.time; warnAt[id] = Date.now(); say('⚠ ' + r.name + ' ' + dutyType + 'ของวันนี้แล้ว เมื่อ ' + r.time.slice(0, 5) + ' น.\nเช็คซ้ำในวันเดียวกันไม่ได้', 'late'); }
     else {
       const t = teachers.find(x => x.id === id) || {};
       say(r.name + ' ' + dutyType + 'แล้ว (' + r.status + ') ' + r.time.slice(0, 5) + '\n' + (r.zone || '') + (r.address ? ' · ' + r.address : ''),
         r.status === 'สาย' || r.zone === 'นอกพื้นที่' ? 'late' : 'ok');
+      doneTime[key] = r.time;
       addRow({ name: r.name, position: t.position, time: r.time, type: dutyType, status: r.status, zone: r.zone });
     }
     count();
