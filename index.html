@@ -50,6 +50,7 @@ li small{color:var(--mute);text-align:right}.late{color:var(--warn)}
       <button id="tabReg">ลงทะเบียนใบหน้าครู</button>
     </div>
     <div class="stage"><video id="cam" autoplay muted playsinline></video><canvas id="ov"></canvas></div>
+    <button class="btn alt hide" id="snap">จับภาพใบหน้า (0/5)</button>
     <div id="gps">GPS: กำลังค้นหาตำแหน่ง...</div>
     <div id="banner">กำลังโหลดโมเดลจดจำใบหน้า...</div>
   </section>
@@ -74,7 +75,6 @@ li small{color:var(--mute);text-align:right}.late{color:var(--warn)}
       <datalist id="posList"><option value="ผู้อำนวยการ"><option value="รองผู้อำนวยการ"><option value="ครู"><option value="ครูผู้ช่วย"><option value="ครูอัตราจ้าง"><option value="พนักงานราชการ"><option value="เจ้าหน้าที่"></datalist>
       <label for="rdep">ฝ่าย/แผนกวิชา (ไม่บังคับ)</label><input id="rdep">
       <label for="rpin">รหัสผู้ดูแล</label><input id="rpin" type="password">
-      <button class="btn alt" id="snap">จับภาพใบหน้า (0/5)</button>
       <button class="btn" id="save" disabled>บันทึกใบหน้า</button>
       <p id="msg">ให้ครูมองกล้องตรง ๆ แล้วกดจับภาพ 3-5 ครั้ง เปลี่ยนมุมเล็กน้อยทุกครั้ง ในภาพต้องมีใบหน้าเดียว</p>
     </div>
@@ -223,6 +223,7 @@ function setMode(m) {
   $('tabReg').className = m === 'reg' ? 'on' : '';
   $('paneCheck').classList.toggle('hide', m !== 'check');
   $('paneReg').classList.toggle('hide', m !== 'reg');
+  $('snap').classList.toggle('hide', m !== 'reg');
   say(m === 'check' ? 'พร้อมเช็ค' + dutyType : 'โหมดลงทะเบียน: กรอกข้อมูลแล้วจับภาพใบหน้า');
 }
 $('tabCheck').onclick = () => setMode('check');
