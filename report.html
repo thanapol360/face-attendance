@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>รายงานเข้า-ออกเวร</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1b1f3b;--bg:#f2f3fa;--main:#2b35c9;--ok:#16a34a;--warn:#d97706;--mute:#6b7088;--line:#dfe1ef}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Noto Sans Thai',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--main);color:#fff}
+header h1{font-size:20px;margin:0}header a{color:#fff;font-size:14px}
+main{max-width:1200px;margin:auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+input,select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.btn{padding:10px 14px;border:0;border-radius:8px;background:var(--main);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.btn.alt{background:#fff;color:var(--main);border:1px solid var(--main)}
+.btn:disabled{opacity:.5}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.kpi{background:#eef0fb;border-radius:10px;padding:10px 12px}.kpi b{display:block;font-size:24px}.kpi span{font-size:13px;color:var(--mute)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:#f7f8fd;font-size:13px}td.n,th.n{text-align:center}
+.late{color:var(--warn);font-weight:600}.bad{color:#b91c1c;font-weight:600}
+.sub td{background:#fafbff;font-size:13px}
+.toggle{background:none;border:0;color:var(--main);cursor:pointer;font:inherit}
+.hide{display:none}
+#msg{margin:8px 0 0;font-size:14px}#msg.err{color:#b91c1c}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+@media print{header a,.controls,.row,.toggle{display:none}body{background:#fff}.card{border:0;padding:0}}
+</style>
+</head>
+<body>
+<header><h1>รายงานเข้า-ออกเวร</h1><a href="index.html">← กลับหน้าเช็คชื่อ</a></header>
+<main>
+  <section class="card controls">
+    <div class="grid">
+      <div><label>รหัสผู้ดูแล</label><input id="pin" type="password"></div>
+      <div><label>ช่วงเวลา</label>
+        <select id="ptype">
+          <option value="day">รายวัน</option><option value="week">รายสัปดาห์</option>
+          <option value="month">รายเดือน</option><option value="year">รายปี</option><option value="custom">กำหนดเอง</option>
+        </select></div>
+      <div id="wDate"><label id="lDate">วันที่</label><input type="date" id="dDate"></div>
+      <div id="wTo" class="hide"><label>ถึงวันที่</label><input type="date" id="dTo"></div>
+      <div id="wMonth" class="hide"><label>เดือน</label><input type="month" id="dMonth"></div>
+      <div id="wYear" class="hide"><label>ปี (พ.ศ.)</label><select id="dYear"></select></div>
+      <div><label>ตำแหน่ง</label><select id="fPos"></select></div>
+      <div><label>ฝ่าย</label><select id="fDep"></select></div>
+      <div><label>ค้นหาชื่อ/รหัส</label><input id="fQ" placeholder="พิมพ์เพื่อกรอง"></div>
+      <div><button class="btn" id="go" style="width:100%">แสดงรายงาน</button></div>
+    </div>
+    <p id="msg"></p>
+  </section>
+
+  <section id="out" class="hide">
+    <div class="card">
+      <h3 id="title" style="margin:0 0 10px"></h3>
+      <div class="cards" id="kpi"></div>
+      <div class="row">
+        <button class="btn alt" id="csvSum">ดาวน์โหลด CSV (สรุป)</button>
+        <button class="btn alt" id="csvDet">ดาวน์โหลด CSV (รายละเอียด)</button>
+        <button class="btn alt" onclick="window.print()">พิมพ์</button>
+      </div>
+    </div>
+    <div class="card wrap">
+      <table>
+        <thead><tr>
+          <th>รหัส</th><th>ชื่อ-สกุล</th><th>ตำแหน่ง</th><th>ฝ่าย</th>
+          <th class="n">วันที่เข้าเวร</th><th class="n">ตรงเวลา</th><th class="n">สาย</th>
+          <th class="n">ออกเวร</th><th class="n">เข้าแต่ไม่ออก</th><th class="n">นอกพื้นที่</th><th></th>
+        </tr></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ===== ตั้งค่า (ใช้ URL เดียวกับ index.html) ===== */
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbw_DQknGFgRVQZTeoDaGc-Y0Jh7uKZn3ZKzTM73H34NRZQvSbHaLUVRfjjde-P2Rrcc7w/exec';
+const POSITIONS   = ['ผู้อำนวยการ', 'รองผู้อำนวยการ', 'ครู', 'ครูผู้ช่วย', 'พนักงานราชการ', 'ครูอัตราจ้าง', 'ครูพิเศษสอน', 'เจ้าหน้าที่', 'ลูกจ้าง'];
+const DEPARTMENTS = ['ผู้บริหาร', 'ฝ่ายบริหารทรัพยากร', 'ฝ่ายแผนงานและความร่วมมือ', 'ฝ่ายวิชาการ', 'ฝ่ายพัฒนากิจการนักเรียนนักศึกษา', 'อื่น ๆ'];
+
+const $ = id => document.getElementById(id);
+let DATA = null, RANGE = null, ROWS = [];
+
+/* ===== วันที่ ===== */
+const pd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const fd = d => d.toISOString().slice(0, 10);
+const thDate = s => pd(s).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const todayBkk = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+
+function calcRange() {
+  const t = $('ptype').value;
+  if (t === 'custom') return [$('dDate').value, $('dTo').value];
+  if (t === 'year') { const y = +$('dYear').value - 543; return [y + '-01-01', y + '-12-31']; }
+  if (t === 'month') { const [y, m] = $('dMonth').value.split('-').map(Number); return [fd(new Date(Date.UTC(y, m - 1, 1))), fd(new Date(Date.UTC(y, m, 0)))]; }
+  const s = $('dDate').value; if (!s) return ['', ''];
+  if (t === 'day') return [s, s];
+  const d = pd(s), dow = (d.getUTCDay() + 6) % 7;            // สัปดาห์เริ่มวันจันทร์
+  const a = new Date(d.getTime() - dow * 864e5);
+  return [fd(a), fd(new Date(a.getTime() + 6 * 864e5))];
+}
+
+/* ===== ฟอร์ม ===== */
+function syncForm() {
+  const t = $('ptype').value;
+  $('wDate').classList.toggle('hide', t === 'month' || t === 'year');
+  $('wTo').classList.toggle('hide', t !== 'custom');
+  $('wMonth').classList.toggle('hide', t !== 'month');
+  $('wYear').classList.toggle('hide', t !== 'year');
+  $('lDate').textContent = t === 'custom' ? 'ตั้งแต่วันที่' : t === 'week' ? 'เลือกวันใดก็ได้ในสัปดาห์' : 'วันที่';
+}
+function initForm() {
+  const t = todayBkk(), y = +t.slice(0, 4) + 543;
+  $('dDate').value = t; $('dTo').value = t; $('dMonth').value = t.slice(0, 7);
+  $('dYear').innerHTML = [0, 1, 2, 3, 4, 5].map(i => '<option>' + (y - i) + '</option>').join('');
+  const opts = (a, all) => '<option value="">' + all + '</option>' + a.map(x => '<option>' + x + '</option>').join('');
+  $('fPos').innerHTML = opts(POSITIONS, 'ทุกตำแหน่ง');
+  $('fDep').innerHTML = opts(DEPARTMENTS, 'ทุกฝ่าย');
+  try { $('pin').value = sessionStorage.getItem('pin') || ''; } catch (e) {}
+  syncForm();
+}
+$('ptype').onchange = syncForm;
+
+/* ===== โหลดข้อมูล ===== */
+$('go').onclick = async () => {
+  const [from, to] = calcRange();
+  const msg = $('msg'); msg.className = '';
+  if (!from || !to || from > to) { msg.className = 'err'; msg.textContent = 'ช่วงวันที่ไม่ถูกต้อง'; return; }
+  if (!$('pin').value) { msg.className = 'err'; msg.textContent = 'กรอกรหัสผู้ดูแล'; return; }
+  $('go').disabled = true; msg.textContent = 'กำลังโหลดข้อมูล...';
+  try {
+    const r = await (await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'report', pin: $('pin').value, from, to }) })).json();
+    if (!r.ok) throw new Error(r.error);
+    try { sessionStorage.setItem('pin', $('pin').value); } catch (e) {}
+    DATA = r; RANGE = [from, to];
+    // จัดกลุ่ม: id -> วันที่ -> {in, out}
+    DATA.by = {};
+    r.logs.forEach(l => {
+      const o = (DATA.by[l[2]] = DATA.by[l[2]] || {});
+      const d = (o[l[0]] = o[l[0]] || {});
+      d[l[3] === 'ออกเวร' ? 'out' : 'in'] = l;
+    });
+    // เติมตำแหน่ง/ฝ่ายที่ไม่อยู่ในรายการ ให้กรองได้
+    const add = (id, key, list) => { const v = [...new Set(r.teachers.map(t => t[key]).filter(Boolean))].filter(x => !list.includes(x));
+      if (v.length) $(id).insertAdjacentHTML('beforeend', v.map(x => '<option data-x="1">' + x + '</option>').join('')); };
+    document.querySelectorAll('#fPos option[data-x],#fDep option[data-x]').forEach(o => o.remove());
+    add('fPos', 'position', POSITIONS); add('fDep', 'department', DEPARTMENTS);
+    msg.textContent = '';
+    render();
+  } catch (e) { msg.className = 'err'; msg.textContent = 'โหลดไม่สำเร็จ: ' + e.message; }
+  $('go').disabled = false;
+};
+['fPos', 'fDep'].forEach(i => $(i).onchange = () => render());
+$('fQ').oninput = () => render();
+
+/* ===== สร้างรายงาน ===== */
+const hm = t => (t || '').slice(0, 5);
+function stat(t) {
+  const days = Object.keys(DATA.by[t.id] || {}).sort(), s = { ontime: 0, late: 0, ins: 0, outs: 0, noOut: 0, outside: 0, days: days };
+  days.forEach(d => {
+    const x = DATA.by[t.id][d];
+    if (x.in) { s.ins++; x.in[4] === 'สาย' ? s.late++ : s.ontime++; if (!x.out) s.noOut++; }
+    if (x.out) s.outs++;
+    ['in', 'out'].forEach(k => { if (x[k] && x[k][5] === 'นอกพื้นที่') s.outside++; });
+  });
+  return s;
+}
+function render() {
+  if (!DATA) return;
+  const q = $('fQ').value.trim().toLowerCase(), pos = $('fPos').value, dep = $('fDep').value;
+  ROWS = DATA.teachers
+    .filter(t => (!pos || t.position === pos) && (!dep || t.department === dep) &&
+                 (!q || (t.name + ' ' + t.id).toLowerCase().includes(q)))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'))
+    .map(t => ({ t, s: stat(t) }));
+
+  $('title').textContent = RANGE[0] === RANGE[1] ? 'รายงานวันที่ ' + thDate(RANGE[0]) : 'รายงานตั้งแต่ ' + thDate(RANGE[0]) + ' ถึง ' + thDate(RANGE[1]);
+  const sum = k => ROWS.reduce((n, r) => n + r.s[k], 0);
+  const kp = [['ครูที่แสดง', ROWS.length], ['เข้าเวร (ครั้ง)', sum('ins')], ['ตรงเวลา', sum('ontime')], ['สาย', sum('late')],
+              ['เข้าแต่ไม่ออก', sum('noOut')], ['นอกพื้นที่', sum('outside')], ['ไม่มีบันทึกเลย', ROWS.filter(r => !r.s.days.length).length]];
+  $('kpi').innerHTML = kp.map(k => '<div class="kpi"><b>' + k[1] + '</b><span>' + k[0] + '</span></div>').join('');
+
+  $('tb').innerHTML = ROWS.map((r, i) => {
+    const s = r.s;
+    return '<tr><td>' + r.t.id + '</td><td>' + r.t.name + '</td><td>' + (r.t.position || '') + '</td><td>' + (r.t.department || '') + '</td>' +
+      '<td class="n">' + s.ins + '</td><td class="n">' + s.ontime + '</td><td class="n ' + (s.late ? 'late' : '') + '">' + s.late + '</td>' +
+      '<td class="n">' + s.outs + '</td><td class="n ' + (s.noOut ? 'bad' : '') + '">' + s.noOut + '</td>' +
+      '<td class="n ' + (s.outside ? 'late' : '') + '">' + s.outside + '</td>' +
+      '<td><button class="toggle" data-i="' + i + '">รายละเอียด</button></td></tr>';
+  }).join('') || '<tr><td colspan="11">ไม่พบข้อมูล</td></tr>';
+  $('out').classList.remove('hide');
+}
+
+/* ===== ดูรายละเอียดรายวัน ===== */
+$('tb').onclick = e => {
+  const b = e.target.closest('.toggle'); if (!b) return;
+  const tr = b.closest('tr'), nx = tr.nextElementSibling;
+  if (nx && nx.classList.contains('sub')) { nx.remove(); return; }
+  const r = ROWS[+b.dataset.i], by = DATA.by[r.t.id] || {};
+  const link = l => l ? ' <a target="_blank" href="https://www.google.com/maps?q=' + l[6] + ',' + l[7] + '">แผนที่</a>' : '';
+  const cell = l => l ? hm(l[1]) + ' <span class="' + (l[4] === 'สาย' ? 'late' : '') + '">' + (l[4] === 'ออกเวร' ? '' : l[4]) + '</span>' +
+                        (l[5] === 'นอกพื้นที่' ? ' <span class="late">นอกพื้นที่</span>' : '') + link(l) : '-';
+  const body = Object.keys(by).sort().map(d => '<tr><td>' + thDate(d) + '</td><td>' + cell(by[d].in) + '</td><td>' + cell(by[d].out) +
+    '</td><td style="white-space:normal">' + ((by[d].in && by[d].in[8]) || (by[d].out && by[d].out[8]) || '') + '</td></tr>').join('');
+  const sub = document.createElement('tr'); sub.className = 'sub';
+  sub.innerHTML = '<td colspan="11"><table><thead><tr><th>วันที่</th><th>เข้าเวร</th><th>ออกเวร</th><th>ที่อยู่ (GPS)</th></tr></thead><tbody>' +
+    (body || '<tr><td colspan="4">ไม่มีบันทึกในช่วงนี้</td></tr>') + '</tbody></table></td>';
+  tr.after(sub);
+};
+
+/* ===== CSV ===== */
+function csv(name, rows) {
+  const t = rows.map(r => r.map(c => '"' + String(c == null ? '' : c).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + t], { type: 'text/csv;charset=utf-8' }));
+  a.download = name + '_' + RANGE[0] + '_' + RANGE[1] + '.csv'; a.click();
+}
+$('csvSum').onclick = () => csv('สรุปเข้าเวร', [['รหัส', 'ชื่อ-สกุล', 'ตำแหน่ง', 'ฝ่าย', 'วันที่เข้าเวร', 'ตรงเวลา', 'สาย', 'ออกเวร', 'เข้าแต่ไม่ออก', 'นอกพื้นที่']]
+  .concat(ROWS.map(r => [r.t.id, r.t.name, r.t.position, r.t.department, r.s.ins, r.s.ontime, r.s.late, r.s.outs, r.s.noOut, r.s.outside])));
+$('csvDet').onclick = () => {
+  const rows = [];
+  ROWS.forEach(r => (DATA.logs.filter(l => l[2] === r.t.id)).forEach(l =>
+    rows.push([l[0], r.t.id, r.t.name, r.t.position, r.t.department, l[3], l[1], l[4], l[5], l[6], l[7], l[8]])));
+  rows.sort((a, b) => (a[0] + a[6]).localeCompare(b[0] + b[6]));
+  csv('รายละเอียดเข้าเวร', [['วันที่', 'รหัส', 'ชื่อ-สกุล', 'ตำแหน่ง', 'ฝ่าย', 'ประเภท', 'เวลา', 'สถานะ', 'พื้นที่', 'ละติจูด', 'ลองจิจูด', 'ที่อยู่']].concat(rows));
+};
+
+initForm();
+</script>
+</body>
+</html>

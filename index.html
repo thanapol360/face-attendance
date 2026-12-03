@@ -26,7 +26,7 @@ main{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px
 #banner.ok{background:#dcfce7;color:#14532d}#banner.late{background:#fef3c7;color:#78350f}#banner.err{background:#fee2e2;color:#7f1d1d}
 #gps{margin-top:8px;font-size:13px;color:var(--mute)}#gps.ok{color:var(--ok)}#gps.err{color:#b91c1c}
 label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
-input{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit}
+input,select{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .btn{width:100%;margin-top:10px;padding:11px;border:0;border-radius:8px;background:var(--main);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 .btn.alt{background:#fff;color:var(--main);border:1px solid var(--main)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
@@ -39,7 +39,7 @@ li small{color:var(--mute);text-align:right}.late{color:var(--warn)}
 </head>
 <body>
 <header>
-  <h1>เช็คครูเข้าเวร (สแกนใบหน้า + GPS)</h1>
+  <div><h1>เช็คครูเข้าเวร (สแกนใบหน้า + GPS)</h1><a href="report.html" style="color:#fff;font-size:14px">ดูรายงาน →</a></div>
   <div><div id="clock">--:--:--</div><div id="date"></div></div>
 </header>
 
@@ -70,10 +70,8 @@ li small{color:var(--mute);text-align:right}.late{color:var(--warn)}
     <div id="paneReg" class="hide">
       <label for="rid">รหัสครู</label><input id="rid">
       <label for="rname">ชื่อ-สกุล</label><input id="rname">
-      <label for="rpos">ตำแหน่ง</label>
-      <input id="rpos" list="posList" placeholder="เลือกหรือพิมพ์เอง">
-      <datalist id="posList"><option value="ผู้อำนวยการ"><option value="รองผู้อำนวยการ"><option value="ครู"><option value="ครูผู้ช่วย"><option value="ครูอัตราจ้าง"><option value="พนักงานราชการ"><option value="เจ้าหน้าที่"></datalist>
-      <label for="rdep">ฝ่าย/แผนกวิชา (ไม่บังคับ)</label><input id="rdep">
+      <label for="rpos">ตำแหน่ง</label><select id="rpos"></select>
+      <label for="rdep">ฝ่าย</label><select id="rdep"></select>
       <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="rupd" style="width:auto"> อัปเดตข้อมูลของรหัสนี้ (กรณีลงทะเบียนไว้แล้ว)</label>
       <label for="rpin">รหัสผู้ดูแล</label><input id="rpin" type="password">
       <button class="btn" id="save" disabled>บันทึกใบหน้า</button>
@@ -88,6 +86,8 @@ li small{color:var(--mute);text-align:right}.late{color:var(--warn)}
 const GAS_URL   = 'https://script.google.com/macros/s/AKfycbw_DQknGFgRVQZTeoDaGc-Y0Jh7uKZn3ZKzTM73H34NRZQvSbHaLUVRfjjde-P2Rrcc7w/exec';
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/';
 const THRESHOLD = 0.5;   // ยิ่งน้อยยิ่งเข้ม (0.45-0.55 กำลังดี)
+const POSITIONS   = ['ผู้อำนวยการ', 'รองผู้อำนวยการ', 'ครู', 'ครูผู้ช่วย', 'พนักงานราชการ', 'ครูอัตราจ้าง', 'ครูพิเศษสอน', 'เจ้าหน้าที่', 'ลูกจ้าง'];   // แก้รายการได้ที่นี่
+const DEPARTMENTS = ['ผู้บริหาร', 'ฝ่ายบริหารทรัพยากร', 'ฝ่ายแผนงานและความร่วมมือ', 'ฝ่ายวิชาการ', 'ฝ่ายพัฒนากิจการนักเรียนนักศึกษา', 'อื่น ๆ'];   // แก้รายการได้ที่นี่
 const NEED_HITS = 2;     // ต้องเจอซ้ำกี่เฟรมก่อนบันทึก
 
 const $ = id => document.getElementById(id);
@@ -265,7 +265,7 @@ $('snap').onclick = () => {
 $('save').onclick = async () => {
   const b = { action: 'register', id: $('rid').value.trim(), name: $('rname').value.trim(), position: $('rpos').value.trim(),
               department: $('rdep').value.trim(), update: $('rupd').checked, pin: $('rpin').value, descriptors: samples };
-  if (!b.id || !b.name || !b.position) return say('กรอกรหัสครู ชื่อ-สกุล และตำแหน่งให้ครบ', 'err');
+  if (!b.id || !b.name || !b.position || !b.department) return say('กรอกรหัสครู ชื่อ-สกุล เลือกตำแหน่งและฝ่ายให้ครบ', 'err');
   $('save').disabled = true;
   try {
     const r = await api(null, b);
@@ -276,6 +276,10 @@ $('save').onclick = async () => {
     await loadData();
   } catch (e) { $('save').disabled = false; say('บันทึกไม่สำเร็จ: ' + e.message, 'err'); }
 };
+
+const opts = (a, ph) => '<option value="">' + ph + '</option>' + a.map(x => '<option>' + x + '</option>').join('');
+$('rpos').innerHTML = opts(POSITIONS, '-- เลือกตำแหน่ง --');
+$('rdep').innerHTML = opts(DEPARTMENTS, '-- เลือกฝ่าย --');
 
 init();
 </script>
